@@ -1,0 +1,47 @@
+#!/bin/bash
+# Starts FXServer from ./alpine, under txAdmin (TXADMIN_ENABLE=1) or straight from server.cfg.
+set -euo pipefail
+
+root=/home/container/alpine
+fx=$root/opt/cfx-server
+
+die() {
+  printf '\n  \e[1;31m✖\e[0m \e[1m%s\e[0m\n' "$1" >&2
+  [ -n "${2:-}" ] && printf '    %s\n' "$2" >&2
+  printf '\n' >&2
+  exit 1
+}
+
+[ -x "$fx/FXServer" ] && [ -x "$fx/ld-musl-x86_64.so.1" ] ||
+  die "FXServer isn't installed." "Pick a version on the Artifacts page, or reinstall the server from Settings."
+
+case "${CFX_GAME:-fivem}" in
+  fivem) gamename=gta5 ;;
+  redm) gamename=rdr3 ;;
+  *) die "Unknown game \"${CFX_GAME}\"." "Ask your host to set the egg's game to fivem or redm." ;;
+esac
+
+args=(+set citizen_dir "$fx/citizen/")
+
+if [ "${TXADMIN_ENABLE:-1}" = "1" ]; then
+  export TXHOST_DATA_PATH="${TXHOST_DATA_PATH:-/home/container/txData}"
+  export TXHOST_GAME_NAME="${CFX_GAME:-fivem}"
+  [ -n "${SERVER_PORT:-}" ] && export TXHOST_FXS_PORT="${TXHOST_FXS_PORT:-$SERVER_PORT}"
+  [ -n "${MAX_PLAYERS:-}" ] && export TXHOST_MAX_SLOTS="${TXHOST_MAX_SLOTS:-$MAX_PLAYERS}"
+  [ -n "${FIVEM_LICENSE:-}" ] && export TXHOST_DEFAULT_CFXKEY="${TXHOST_DEFAULT_CFXKEY:-$FIVEM_LICENSE}"
+  [ "${TXHOST_TXA_PORT:-40120}" = "${SERVER_PORT:-}" ] &&
+    die "txAdmin and the game server can't share port ${SERVER_PORT}." "Ask your host to add a second port to the server for txAdmin."
+  mkdir -p "$TXHOST_DATA_PATH"
+else
+  [ -f /home/container/server.cfg ] ||
+    die "server.cfg is missing." "Turn txAdmin on, or upload a server.cfg to the server's main folder."
+  [ -n "${FIVEM_LICENSE:-}" ] ||
+    die "There's no Cfx.re license key." "Add one on the Startup page. Get a key at https://portal.cfx.re/"
+  args+=(+set sv_licenseKey "$FIVEM_LICENSE" +set gamename "$gamename")
+  [ -n "${MAX_PLAYERS:-}" ] && args+=(+set sv_maxclients "$MAX_PLAYERS")
+  [ -n "${STEAM_WEBAPIKEY:-}" ] && [ "${STEAM_WEBAPIKEY}" != "none" ] && args+=(+set steam_webApiKey "$STEAM_WEBAPIKEY")
+  args+=(+exec server.cfg)
+fi
+
+exec "$fx/ld-musl-x86_64.so.1" --library-path "$root/usr/lib/v8/:$root/lib/:$root/usr/lib/" -- \
+  "$fx/FXServer" "${args[@]}" "$@"

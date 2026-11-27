@@ -38,5 +38,8 @@ else
   args+=(+set gamename "$gamename" +set onesync "${ONESYNC:-on}" +exec server.cfg)
 fi
 
+# Wings gives the container a terminal, so FXServer runs its line editor, which only runs a
+# line ending in a carriage return: the panel's commands (newline-ended) would be echoed and
+# dropped. Fed through a pipe instead, FXServer reads plain lines.
 exec "$fx/ld-musl-x86_64.so.1" --library-path "$root/usr/lib/v8/:$root/lib/:$root/usr/lib/" -- \
-  "$fx/FXServer" "${args[@]}" "$@"
+  "$fx/FXServer" "${args[@]}" "$@" < <(exec cat)

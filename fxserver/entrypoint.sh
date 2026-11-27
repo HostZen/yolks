@@ -35,7 +35,10 @@ fi
 printf '\n  %s%sHOSTZEN%s  %s server\n' "$B" "$A" "$R" "$game"
 rule
 row "Version" "$version"
-row "Players" "up to ${MAX_PLAYERS:-48}"
+if [ "${TXADMIN_ENABLE:-1}" != "1" ]; then
+  slots=$(sed -nE 's/^[[:space:]]*(set[sr]?[[:space:]]+)?sv_maxclients[[:space:]]+"?([0-9]+).*/\2/p' server.cfg 2>/dev/null | tail -1)
+  [ -n "$slots" ] && row "Players" "up to $slots"
+fi
 row "Address" "$address"
 row "Manage" "$panel"
 [ -n "${SERVER_MEMORY:-}" ] && [ "${SERVER_MEMORY}" != "0" ] && row "Memory" "${SERVER_MEMORY} MB"

@@ -30,6 +30,8 @@ if [ "${TXADMIN_ENABLE:-1}" = "1" ]; then
   [ "${TXHOST_TXA_PORT:-40120}" = "${SERVER_PORT:-}" ] &&
     die "txAdmin and the game server can't share port ${SERVER_PORT}." "Ask your host to add a second port to the server for txAdmin."
   mkdir -p "$TXHOST_DATA_PATH"
+  # txAdmin reads TXADMIN_ENABLE=1 as "running on Pterodactyl" and tags its version "/Ptero".
+  unset TXADMIN_ENABLE
 else
   [ -f /home/container/server.cfg ] ||
     die "server.cfg is missing." "Turn txAdmin on, or upload a server.cfg to the server's main folder."

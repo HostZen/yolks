@@ -21,6 +21,10 @@ case "${CFX_GAME:-fivem}" in
   *) die "Unknown game \"${CFX_GAME}\"." "Ask your host to set the egg's game to fivem or redm." ;;
 esac
 
+# A crash while stopping would otherwise leave a core dump of hundreds of MB in the
+# server's folder, eating its disk space.
+ulimit -c 0
+
 args=(+set citizen_dir "$fx/citizen/")
 
 if [ "${TXADMIN_ENABLE:-1}" = "1" ]; then

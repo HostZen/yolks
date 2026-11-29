@@ -34,12 +34,13 @@ if [ "${TXADMIN_ENABLE:-1}" = "1" ]; then
   [ "${TXHOST_TXA_PORT:-40120}" = "${SERVER_PORT:-}" ] &&
     die "txAdmin and the game server can't share port ${SERVER_PORT}." "Ask your host to add a second port to the server for txAdmin."
   mkdir -p "$TXHOST_DATA_PATH"
-  # Pre-fills for txAdmin's setup (license key, database), saved by the panel. Only these
-  # keys are read, as values: the file is never run.
+  # Pre-fills for txAdmin's setup (license key, database) and its first admin account
+  # (username:fivemId, used only while txData has no admins.json), saved by the panel.
+  # Only these keys are read, as values: the file is never run.
   if [ -f /home/container/.hostzen/txadmin-defaults ]; then
     while IFS='=' read -r key value; do
       case "$key" in
-        TXHOST_DEFAULT_CFXKEY | TXHOST_DEFAULT_DBHOST | TXHOST_DEFAULT_DBPORT | TXHOST_DEFAULT_DBUSER | TXHOST_DEFAULT_DBPASS | TXHOST_DEFAULT_DBNAME)
+        TXHOST_DEFAULT_CFXKEY | TXHOST_DEFAULT_DBHOST | TXHOST_DEFAULT_DBPORT | TXHOST_DEFAULT_DBUSER | TXHOST_DEFAULT_DBPASS | TXHOST_DEFAULT_DBNAME | TXHOST_DEFAULT_ACCOUNT)
           [ -n "$value" ] && export "$key=$value" ;;
       esac
     done </home/container/.hostzen/txadmin-defaults

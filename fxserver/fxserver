@@ -28,29 +28,14 @@ esac
 args=(+set citizen_dir "$fx/citizen/")
 
 if [ "${TXADMIN_ENABLE:-1}" = "1" ]; then
-  # Which txData folder txAdmin uses: the panel's Setups page can switch between txData-*
-  # folders by naming one in .hostzen/txdata. Read as a plain folder name, never run.
-  if [ -z "${TXHOST_DATA_PATH:-}" ] && [ -f /home/container/.hostzen/txdata ]; then
-    txdata=$(head -n1 /home/container/.hostzen/txdata | tr -d '\r[:space:]')
-    [[ "$txdata" =~ ^txData([-_][A-Za-z0-9_-]+)?$ ]] && export TXHOST_DATA_PATH="/home/container/$txdata"
-  fi
+  # TXHOST_DATA_PATH (a Setups pick) and txAdmin's setup pre-fills (TXHOST_DEFAULT_*) come
+  # from the panel as environment variables, kept by the FiveM extension: nothing in the files.
   export TXHOST_DATA_PATH="${TXHOST_DATA_PATH:-/home/container/txData}"
   export TXHOST_GAME_NAME="${CFX_GAME:-fivem}"
   [ -n "${SERVER_PORT:-}" ] && export TXHOST_FXS_PORT="${TXHOST_FXS_PORT:-$SERVER_PORT}"
   [ "${TXHOST_TXA_PORT:-40120}" = "${SERVER_PORT:-}" ] &&
     die "txAdmin and the game server can't share port ${SERVER_PORT}." "Ask your host to add a second port to the server for txAdmin."
   mkdir -p "$TXHOST_DATA_PATH"
-  # Pre-fills for txAdmin's setup (license key, database) and its first admin account
-  # (username:fivemId, used only while txData has no admins.json), saved by the panel.
-  # Only these keys are read, as values: the file is never run.
-  if [ -f /home/container/.hostzen/txadmin-defaults ]; then
-    while IFS='=' read -r key value; do
-      case "$key" in
-        TXHOST_DEFAULT_CFXKEY | TXHOST_DEFAULT_DBHOST | TXHOST_DEFAULT_DBPORT | TXHOST_DEFAULT_DBUSER | TXHOST_DEFAULT_DBPASS | TXHOST_DEFAULT_DBNAME | TXHOST_DEFAULT_ACCOUNT)
-          [ -n "$value" ] && export "$key=$value" ;;
-      esac
-    done </home/container/.hostzen/txadmin-defaults
-  fi
   # txAdmin reads TXADMIN_ENABLE=1 as "running on Pterodactyl" and tags its version "/Ptero".
   unset TXADMIN_ENABLE
 else

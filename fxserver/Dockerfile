@@ -6,7 +6,7 @@ LABEL org.opencontainers.image.source="https://github.com/HostZen/yolks" \
       org.opencontainers.image.licenses="MIT"
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates tzdata iproute2 \
+ && apt-get install -y --no-install-recommends ca-certificates tzdata iproute2 tini \
  && rm -rf /var/lib/apt/lists/* \
  && useradd -m -d /home/container -s /bin/bash container
 
@@ -17,5 +17,9 @@ USER container
 ENV USER=container HOME=/home/container
 WORKDIR /home/container
 
+# tini as PID 1: the kernel drops signals PID 1 has no handler for, and FXServer (or txAdmin)
+# only sets one up partway through boot, so a Stop sent early was ignored until force-killed.
+# Under tini, Stop reaches FXServer as a normal process: before its handler exists, it just
+# exits. -g signals the whole process group, including the stdin pipe.
 STOPSIGNAL SIGINT
-ENTRYPOINT ["/entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/entrypoint.sh"]

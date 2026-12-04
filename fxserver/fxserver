@@ -42,8 +42,12 @@ else
   [ -f /home/container/server.cfg ] ||
     die "server.cfg is missing." "Turn txAdmin on, or upload a server.cfg to the server's main folder."
   # Everything else (key, slots, name) lives in server.cfg, which the panel edits in place.
-  # OneSync has to be set at launch; server.cfg can't change it.
-  args+=(+set gamename "$gamename" +set onesync "${ONESYNC:-on}" +exec server.cfg)
+  # OneSync has to be set at launch; server.cfg can't change it. FXServer applies every +set
+  # before any +exec, so the game is set by a cfg run after server.cfg instead: a gamename line
+  # there can't switch it. alpine/ is hidden from the file manager.
+  mkdir -p "$root/.hostzen"
+  printf 'set gamename "%s"\n' "$gamename" >"$root/.hostzen/game.cfg"
+  args+=(+set onesync "${ONESYNC:-on}" +exec server.cfg +exec "$root/.hostzen/game.cfg")
 fi
 
 # Wings gives the container a terminal, so FXServer runs its line editor, which only runs a

@@ -1,0 +1,30 @@
+#!/bin/bash
+# Starts the server jar with JVM_FLAGS (the panel's flag presets, or hand-written ones).
+set -euo pipefail
+
+die() {
+  printf '\n  \e[1;31m✖\e[0m \e[1m%s\e[0m\n' "$1" >&2
+  [ -n "${2:-}" ] && printf '    %s\n' "$2" >&2
+  printf '\n' >&2
+  exit 1
+}
+
+jar=${SERVER_JARFILE:-server.jar}
+[ -f "$jar" ] || die "$jar is missing." "Pick a version on the Version page, or reinstall the server from Settings."
+
+# xargs splits like a shell (quotes kept together) without running anything.
+flags=()
+if [ -n "${JVM_FLAGS:-}" ]; then
+  mapfile -t flags < <(xargs -n1 printf '%s\n' <<<"$JVM_FLAGS") ||
+    die "The Java flags couldn't be read." "Check for an unclosed quote in the server's Java flags."
+fi
+
+args=()
+case "${MC_TYPE:-}" in
+  # velocity.toml only exists after the first start, so Wings can't set its port before then.
+  VELOCITY | VELOCITY_CTD) [ -n "${SERVER_PORT:-}" ] && args=(--port "$SERVER_PORT") ;;
+  BUNGEECORD | WATERFALL) ;;
+  *) args=(nogui) ;;
+esac
+
+exec java -Xms128M -XX:MaxRAMPercentage=95.0 "${flags[@]}" -jar "$jar" "${args[@]}" "$@"

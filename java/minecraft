@@ -19,6 +19,52 @@ if [ -n "${JVM_FLAGS:-}" ]; then
     die "The Java flags couldn't be read." "Check for an unclosed quote in the server's Java flags."
 fi
 
+# Heap = the container's limit minus room for what Java keeps outside the heap, which grows
+# with every mod. A flat percentage gets big packs killed and wastes memory on big plans.
+limit_mb() {
+  local v
+  v=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null || true)
+  [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -lt $((1 << 50)) ] && echo $((v / 1048576))
+}
+
+heap=() source=auto mb='' jars=0
+limit=$(limit_mb || true)
+shopt -s nullglob
+for f in mods/*.jar plugins/*.jar; do jars=$((jars + 1)); done
+shopt -u nullglob
+
+for f in "${flags[@]}"; do
+  case "$f" in -Xmx* | -XX:MaxRAM=* | -XX:MaxRAMPercentage=*) source=flags ;; esac
+done
+if [ "$source" = auto ] && [[ "${HZ_HEAP:-}" =~ ^[1-9][0-9]*$ ]]; then
+  source=manual mb=$HZ_HEAP
+fi
+if [ "$source" = auto ]; then
+  if [ -n "$limit" ]; then
+    # Measured on a 364-mod pack: about 1.5 MB per jar of classes and compiled code, plus GC
+    # bookkeeping that grows with the heap.
+    reserve=$((300 + jars * 2 + limit * 5 / 100))
+    [ "$reserve" -gt $((limit / 2)) ] && reserve=$((limit / 2))
+    mb=$((limit - reserve))
+  else
+    heap=(-XX:MaxRAMPercentage=75.0)
+  fi
+fi
+[ -n "$mb" ] && heap=("-Xmx${mb}M")
+
+if [ -n "$limit" ]; then
+  case "$source" in
+    auto) printf '  Java can use %s MB of the server'\''s %s MB (%s mods and plugins).\n' "$mb" "$limit" "$jars" ;;
+    manual) printf '  Java can use %s MB of the server'\''s %s MB, as set in the panel.\n' "$mb" "$limit" ;;
+    flags) printf '  Java'\''s memory is set by the server'\''s Java flags.\n' ;;
+  esac
+  if [ -n "$mb" ] && [ "$source" != auto ] && [ $((limit - mb)) -lt $((300 + jars * 2)) ]; then
+    printf '  \e[33m!\e[0m That leaves too little memory outside Java, so the server may be stopped for running out.\n'
+  fi
+  mkdir -p .hostzen
+  printf '{"source": "%s", "limit": %s, "heap": %s, "jars": %s}\n' "$source" "$limit" "${mb:-null}" "$jars" >.hostzen/memory.json
+fi
+
 args=()
 case "${MC_TYPE:-}" in
   # velocity.toml only exists after the first start, so Wings can't set its port before then.
@@ -27,4 +73,4 @@ case "${MC_TYPE:-}" in
   *) args=(nogui) ;;
 esac
 
-exec java -Xms128M -XX:MaxRAMPercentage=95.0 "${flags[@]}" -jar "$jar" "${args[@]}" "$@"
+exec java -Xms128M "${heap[@]}" "${flags[@]}" -jar "$jar" "${args[@]}" "$@"

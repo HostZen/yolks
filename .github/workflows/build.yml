@@ -11,24 +11,59 @@ permissions:
   contents: read
   packages: write
 
+env:
+  IMAGES: >-
+    [
+      { "context": "fxserver", "tag": "yolks:fxserver" },
+      { "context": "installers/alpine", "tag": "installers:alpine" },
+      { "context": "java", "tag": "yolks:java_25", "java": 25 },
+      { "context": "java", "tag": "yolks:java_21", "java": 21 },
+      { "context": "java", "tag": "yolks:java_17", "java": 17 },
+      { "context": "java", "tag": "yolks:java_11", "java": 11 },
+      { "context": "java", "tag": "yolks:java_8", "java": 8 }
+    ]
+
 jobs:
+  # A push rebuilds only the images whose folder changed; the weekly and manual runs rebuild all of
+  # them, for base image updates.
+  changes:
+    runs-on: ubicloud-standard-2-ubuntu-2404
+    outputs:
+      images: ${{ steps.pick.outputs.images }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          all=$(jq -c . <<<"$IMAGES")
+          if [ "$EVENT" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "images=$all" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          echo "$changed"
+          if grep -q '^\.github/workflows/build\.yml$' <<<"$changed"; then
+            echo "images=$all" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          picked=$(jq -c --arg changed "$changed" \
+            '[.[] | select(.context as $c | $changed | split("\n") | any(startswith($c + "/")))]' <<<"$all")
+          echo "images=$picked" >>"$GITHUB_OUTPUT"
+
   build:
-    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    runs-on: ubicloud-standard-2-ubuntu-2404
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { context: fxserver, tag: 'yolks:fxserver' }
-          - { context: installers/alpine, tag: 'installers:alpine' }
-          - { context: java, tag: 'yolks:java_25', java: 25, platforms: 'linux/amd64,linux/arm64' }
-          - { context: java, tag: 'yolks:java_21', java: 21, platforms: 'linux/amd64,linux/arm64' }
-          - { context: java, tag: 'yolks:java_17', java: 17, platforms: 'linux/amd64,linux/arm64' }
-          - { context: java, tag: 'yolks:java_11', java: 11, platforms: 'linux/amd64,linux/arm64' }
-          - { context: java, tag: 'yolks:java_8', java: 8, platforms: 'linux/amd64,linux/arm64' }
+        include: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-        if: ${{ matrix.platforms }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -38,7 +73,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
-          platforms: ${{ matrix.platforms || 'linux/amd64' }}
+          platforms: linux/amd64
           build-args: ${{ matrix.java && format('JAVA_VERSION={0}', matrix.java) || '' }}
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: ghcr.io/hostzen/${{ matrix.tag }}

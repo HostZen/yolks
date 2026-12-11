@@ -5,7 +5,7 @@ Container images for [HostZen](https://hostzen.net)'s game server eggs, publishe
 | Image | Used for |
 | --- | --- |
 | `ghcr.io/hostzen/yolks:fxserver` | FiveM / RedM servers. `fxserver` starts FXServer under txAdmin or from `server.cfg`, and stops with a clear message when something's missing. |
-| `ghcr.io/hostzen/yolks:java_<8\|11\|17\|21\|25>` | Minecraft: Java Edition servers and proxies (amd64 and arm64). `minecraft` starts the server jar with the panel's Java flags, after a malware scan of new plugins and mods. |
+| `ghcr.io/hostzen/yolks:java_<8\|11\|17\|21\|25>` | Minecraft: Java Edition servers and proxies. `minecraft` starts the server jar with the panel's Java flags, after a malware scan of new plugins and mods. |
 | `ghcr.io/hostzen/installers:alpine` | Install scripts: bash, curl, jq, xz, tar and git preinstalled. |
 
 Images build on every push to `main` and weekly for base image updates. The eggs that use them are in [HostZen/eggs](https://github.com/HostZen/eggs).

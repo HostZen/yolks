@@ -73,4 +73,9 @@ case "${MC_TYPE:-}" in
   *) args=(nogui) ;;
 esac
 
-exec java -Xms128M "${heap[@]}" "${flags[@]}" -jar "$jar" "${args[@]}" "$@"
+# Stop is a SIGTERM. Log4j's own shutdown hook would close the log before the server's hook writes
+# "Saving worlds", so vanilla and Fabric servers would stop without showing it (Paper handles this itself).
+# The old property name also works on the Log4j bundled with older versions.
+logs=(-Dlog4j.shutdownHookEnabled=false)
+
+exec java -Xms128M "${heap[@]}" "${logs[@]}" "${flags[@]}" -jar "$jar" "${args[@]}" "$@"

@@ -4,6 +4,12 @@ cd /home/container || exit 1
 INTERNAL_IP=$(ip route get 1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}')
 export INTERNAL_IP
 
+# Left by Java before it was given a home: only JNA's cache, so it's safe to remove.
+if [ -d '?/.cache/JNA' ]; then
+  rm -rf '?/.cache/JNA'
+  rmdir '?/.cache' '?' 2>/dev/null
+fi
+
 if [ -z "${NO_COLOR:-}" ]; then
   B=$'\e[1m' D=$'\e[2m' A=$'\e[38;2;59;130;246m' G=$'\e[38;2;34;197;94m' Y=$'\e[38;2;234;179;8m' X=$'\e[38;2;239;68;68m' R=$'\e[0m'
 else

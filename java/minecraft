@@ -77,5 +77,8 @@ esac
 # "Saving worlds", so vanilla and Fabric servers would stop without showing it (Paper handles this itself).
 # The old property name also works on the Log4j bundled with older versions.
 logs=(-Dlog4j.shutdownHookEnabled=false)
+# Wings runs the container as a user the image doesn't know, so Java's home would be "?" and
+# libraries like JNA would write into a "?" folder. Flags set later win.
+home=(-Duser.home="$HOME")
 
-exec java -Xms128M "${heap[@]}" "${logs[@]}" "${flags[@]}" -jar "$jar" "${args[@]}" "$@"
+exec java -Xms128M "${heap[@]}" "${logs[@]}" "${home[@]}" "${flags[@]}" -jar "$jar" "${args[@]}" "$@"
